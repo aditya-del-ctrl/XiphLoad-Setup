@@ -83,10 +83,10 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           & $compiler /DWithSignedUninstaller installer.iss
           # Without a signing tool, Inno emits a helper and stops for its signature.
-          $helpers = @(Get-ChildItem uninstaller/uninst-*.exe)
+          $helpers = @(Get-ChildItem uninstaller/uninst-*.e32)
           if ($LASTEXITCODE -eq 0 -or $helpers.Count -ne 1) { throw 'Expected one unsigned Inno helper' }
-          ./signpath/verify.ps1 -File $helpers[0].FullName -Unsigned -Version '1.6.0.0'
           Copy-Item $helpers[0].FullName XiphLoad-Uninstall.exe
+          ./signpath/verify.ps1 -File XiphLoad-Uninstall.exe -Unsigned -Version '1.6.0.0'
           'version=1.6.0.0' >> $env:GITHUB_OUTPUT
           exit 0
       - name: Build unsigned preview
@@ -161,7 +161,7 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           $PSNativeCommandUseErrorActionPreference = $false
           & $compiler /DWithSignedUninstaller installer.iss
-          $helpers = @(Get-ChildItem uninstaller/uninst-*.exe)
+          $helpers = @(Get-ChildItem uninstaller/uninst-*.e32)
           if ($LASTEXITCODE -eq 0 -or $helpers.Count -ne 1) { throw 'Missing uninstaller target' }
           Copy-Item helper/XiphLoad-Uninstall.exe $helpers[0].FullName -Force
           & $compiler /DWithSignedUninstaller installer.iss
@@ -184,15 +184,3 @@ jobs:
       component: installer
       artifact: ${{ needs.package.outputs.artifact }}
       version: ${{ needs.installer.outputs.version }}
-
-  check-artifact-access:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check cross-repository read access without a personal token
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/aditya-del-ctrl/XiphLoad/actions/runs/51790839678 --jq .conclusion
-          gh api repos/aditya-del-ctrl/XiphLoad/actions/artifacts/17850757864/zip > "$RUNNER_TEMP/desktop.zip"
-          echo "8b321d7778761e43bd4e5f0171d01721a75a0d2372e00dac204b6601ff8eff4e  $RUNNER_TEMP/desktop.zip" | sha256sum -c -
