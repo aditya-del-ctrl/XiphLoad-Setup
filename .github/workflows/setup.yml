@@ -1,0 +1,45 @@
+name: Setup
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: node --test tests/extension.test.cjs
+      - name: Install Inno Setup
+        run: choco install innosetup --version=6.7.3 --yes --no-progress
+      - name: Fetch and verify the published desktop app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory input | Out-Null
+          Invoke-WebRequest 'https://github.com/aditya-del-ctrl/XiphLoad/releases/download/v1.6.0/XiphLoad.exe' -OutFile input/XiphLoad.exe
+          if ((Get-FileHash input/XiphLoad.exe).Hash -ne 'f8e097c85adc36afe656f8d7ae01d2900630e4f6387c132a085136091e0a36b2') { throw 'App checksum mismatch' }
+      - name: Compile setup
+        shell: pwsh
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
+      - name: Test installation and removal
+        run: python tests/setup_test.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name != 'pull_request'
+        with:
+          name: XiphLoad-Setup
+          path: |
+            output/XiphLoad-Setup-1.6.0-x64.exe
+            output/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

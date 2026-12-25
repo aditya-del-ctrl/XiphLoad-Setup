@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Connect your browser · XiphLoad</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1019;color:#f3f7ff;font:16px/1.5 "Segoe UI",sans-serif;margin:0}main{width:min(680px,92%);margin:6vh auto}header{color:#5ce6ef;font-weight:750;letter-spacing:2px}h1{font-size:clamp(28px,5vw,40px);line-height:1.17;margin:20px 0 10px;letter-spacing:-1px}p{color:#b6c4d6;margin:8px 0 15px}section{border:1px solid #29394e;background:#121c2b;border-radius:18px;padding:8px 24px 16px;margin:24px 0}h2{font-size:18px;margin:20px 0 10px}button,input,select{border-radius:8px;padding:11px;font:inherit;border:1px solid #334660}select,input{background:#0a121f;color:#e4f8ff}input{min-width:0;flex:1;font:14px Consolas,monospace}button{background:#65e6ec;color:#09232b;font-weight:650;cursor:pointer}button:hover{background:#c4fbff}div{display:flex;gap:8px;flex-wrap:wrap}small{color:#a5b8d0}strong{color:white}#feedback{min-height:24px;color:#65e6ec;margin:6px 0}select{width:100%;margin-bottom:10px}
+</style>
+<main>
+<header>↓ XIPHLOAD</header>
+<h1>Connect your browser</h1>
+<p>One-time setup for the optional extension. Keep this page open while you follow the steps in a new tab.</p>
+<section>
+<h2>1. Open your browser’s extensions page</h2>
+<select aria-label="Browser" id="browser"><option value="chrome">Google Chrome</option><option value="edge">Microsoft Edge</option><option value="brave">Brave</option></select>
+<div><input id="address" aria-label="Extensions page" readonly><button data-copy="address">Copy address</button></div>
+<p>Paste the address into a new tab and press Enter.</p>
+<h2>2. Load the extension folder</h2>
+<p>Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and paste the folder path below into the folder picker. Choose <strong>Select Folder</strong>.</p>
+<div><input id="folder" aria-label="Extension folder" readonly><button data-copy="folder">Copy folder</button></div>
+<p id="feedback" role="status"></p>
+<h2>3. Check the connection</h2>
+<p>Start XiphLoad and open its toolbar icon. Look for <strong>Connected</strong>. Pin the extension for easy access.</p>
+</section>
+<p>The extension can read pages to detect videos and send download links to the desktop app. Its popup opens when your browser profile starts in a supported browser. Switch off <strong>Show popup on browser startup</strong> or download interception in the popup at any time.</p>
+<small>Already connected? Reload the extension on the extensions page after an update. Remove it there before uninstalling XiphLoad.</small>
+</main>
+<script>
+const browser = document.querySelector('#browser');
+const address = document.querySelector('#address');
+const folder = document.querySelector('#folder');
+const feedback = document.querySelector('#feedback');
+browser.value = navigator.userAgent.includes('Edg/') ? 'edge' : navigator.brave ? 'brave' : 'chrome';
+function update() { address.value = browser.value + '://extensions/'; feedback.textContent = ''; }
+browser.addEventListener('change', update);
+update();
+const path = new URL('./browser_extension', location.href);
+folder.value = decodeURIComponent(path.pathname).replace(/^\/(?=[a-z]:)/i,'').replaceAll('/', '\\');
+if (path.host) folder.value = '\\\\' + path.host + folder.value;
+for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
+  const field = document.getElementById(button.dataset.copy);
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+    feedback.textContent = 'Copied. Paste with Ctrl+V.';
+  } catch {
+    feedback.textContent = 'Press Ctrl+C to copy the selected text.';
+  }
+};
+</script>
+</html>
