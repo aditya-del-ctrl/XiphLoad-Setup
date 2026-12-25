@@ -14,7 +14,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-setup = Path("output/XiphLoad-Setup-1.6.0-x64.exe").resolve()
+[setup] = Path("output").resolve().glob("XiphLoad-Setup-*-x64.exe")
 flags = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 files = [Path(f) for f in ("connect.html", "PRIVACY.md", "LICENSE", "LICENSES.html")]
 files.extend(Path("browser_extension").glob("*"))

@@ -1,6 +1,6 @@
 # XiphLoad Setup for Windows
 
-[Download the Windows installer](https://github.com/aditya-del-ctrl/XiphLoad-Setup/releases) · [Desktop app source](https://github.com/aditya-del-ctrl/XiphLoad)
+[Download the Windows installer](https://github.com/aditya-del-ctrl/XiphLoad-Setup/releases) Â· [Desktop app source](https://github.com/aditya-del-ctrl/XiphLoad)
 
 The per-user x64 installer bundles XiphLoad 1.6.0, the Chromium extension 1.1.0, a local connection guide and an uninstaller. It works offline after download. Windows startup is optional and off by default. This preview is unsigned. Windows may block the installer or the app. Keep your security protections enabled.
 
@@ -23,6 +23,8 @@ The [Windows workflow](.github/workflows/setup.yml) checks the published EXE aga
 
 ## Code signing policy
 
-The [desktop signing policy](https://github.com/aditya-del-ctrl/XiphLoad#code-signing-policy) currently covers only the planned desktop signing process. This separate setup has no signing credentials or signing approval. A release checksum identifies the file but does not authenticate a publisher.
+The [desktop signing policy](https://github.com/aditya-del-ctrl/XiphLoad#code-signing-policy) applies to both repositories. Signing approval is pending. The planned attribution after acceptance is “Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).”
 
-[License](LICENSE) · [Third-party notices](LICENSES.html)
+Maintainers with write access author and review changes. Repository owners assigned as SignPath approvers must approve every release signing request. MFA is required. A signed setup requires a verified signed desktop app, a signed Inno helper and a signed installer. See [activation and release instructions](signpath/README.md). Existing unsigned previews remain unsigned.
+
+[License](LICENSE) Â· [Third-party notices](LICENSES.html)

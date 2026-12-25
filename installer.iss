@@ -1,7 +1,10 @@
+#define FullVersion GetVersionNumbersString(AddBackslash(SourcePath) + "input\XiphLoad.exe")
+#define ReleaseVersion Copy(FullVersion, 1, Len(FullVersion) - 2)
+
 [Setup]
 AppId={{8E3C6B42-9D14-4F5A-B8A2-4C1D9E7A2026}
 AppName=XiphLoad
-AppVersion=1.6.0
+AppVersion={#ReleaseVersion}
 AppPublisher=XiphLoad Contributors
 AppPublisherURL=https://github.com/aditya-del-ctrl/XiphLoad
 DefaultDirName={localappdata}\Programs\XiphLoad
@@ -11,7 +14,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=output
-OutputBaseFilename=XiphLoad-Setup-1.6.0-x64
+OutputBaseFilename=XiphLoad-Setup-{#ReleaseVersion}-x64
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\XiphLoad.exe
 Compression=lzma2/fast
@@ -19,11 +22,11 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.6.0.0
+VersionInfoVersion={#FullVersion}
 VersionInfoProductName=XiphLoad
-VersionInfoProductVersion=1.6.0.0
-VersionInfoProductTextVersion=1.6.0.0
-VersionInfoTextVersion=1.6.0.0
+VersionInfoProductVersion={#FullVersion}
+VersionInfoProductTextVersion={#FullVersion}
+VersionInfoTextVersion={#FullVersion}
 #ifdef WithSignedUninstaller
 SignedUninstaller=yes
 SignedUninstallerDir=uninstaller
@@ -33,7 +36,7 @@ VersionInfoDescription=XiphLoad Setup
 DisableWelcomePage=no
 
 [Messages]
-WelcomeLabel2=This installs XiphLoad 1.6.0 and the optional browser extension files for your Windows account.%n%nTo connect your browser, follow the guide after setup. You decide whether to enable the extension and its startup popup.%n%nPlease close XiphLoad before continuing.
+WelcomeLabel2=This installs XiphLoad {#ReleaseVersion} and the optional browser extension files for your Windows account.%n%nTo connect your browser, follow the guide after setup. You decide whether to enable the extension and its startup popup.%n%nPlease close XiphLoad before continuing.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
