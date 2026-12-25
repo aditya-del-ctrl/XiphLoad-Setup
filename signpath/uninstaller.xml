@@ -4,7 +4,7 @@
   </parameters>
   <zip-file>
     <pe-file path="XiphLoad-Uninstall.exe" product-name="XiphLoad" company-name="XiphLoad Contributors"
-             product-version="${version}" file-version="${version}">
+             product-version="${version}" file-version="51.1054.0.0">
       <authenticode-sign />
     </pe-file>
   </zip-file>

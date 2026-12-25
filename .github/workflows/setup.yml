@@ -97,6 +97,20 @@ jobs:
         run: |
           ./signpath/verify.ps1 -File output/XiphLoad-Setup-1.6.0-x64.exe -Version '1.6.0.0' -Unsigned
           python tests/setup_test.py
+      - name: Exercise Inno helper embedding on a disposable PR runner
+        if: github.event_name == 'pull_request'
+        run: |
+          # Never publish these test outputs or trust the disposable certificate.
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Disposable CI test only' -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
+          New-Item -ItemType Directory helper | Out-Null
+          Copy-Item XiphLoad-Uninstall.exe helper/XiphLoad-Uninstall.exe
+          $result = Set-AuthenticodeSignature -FilePath helper/XiphLoad-Uninstall.exe -Certificate $cert -HashAlgorithm SHA256
+          if ($result.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Missing test signature' }
+          $helpers = @(Get-ChildItem uninstaller/uninst-*.e32)
+          Copy-Item helper/XiphLoad-Uninstall.exe $helpers[0].FullName -Force
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DWithSignedUninstaller installer.iss
+          if ($LASTEXITCODE) { throw 'Test embedding failed' }
+          python tests/setup_test.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name != 'pull_request' && inputs.desktop_run == ''
         with:

@@ -8,9 +8,14 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+\.0$') { throw 'Invalid version' }
 $item = Get-Item -LiteralPath $File
 $info = $item.VersionInfo
-Write-Host "$($item.Name) $($info.ProductName) $($info.ProductVersion) $($info.FileVersion)"
-if ($info.ProductName -ne 'XiphLoad' -or $info.CompanyName -ne 'XiphLoad Contributors' -or
-    $info.ProductVersion -ne $Version -or $info.FileVersion -ne $Version) {
+# Inno pads string resources. Its helper retains Inno's own file version.
+$expectedFile = if ($item.Name -eq 'XiphLoad-Uninstall.exe') { '51.1054.0.0' } else { $Version }
+$productVersion = "$($info.ProductMajorPart).$($info.ProductMinorPart).$($info.ProductBuildPart).$($info.ProductPrivatePart)"
+$fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+Write-Host "$($item.Name) $($info.ProductName.Trim()) $($info.CompanyName.Trim()) product=$productVersion file=$fileVersion"
+if ($info.ProductName.Trim() -ne 'XiphLoad' -or $info.CompanyName.Trim() -ne 'XiphLoad Contributors' -or
+    $productVersion -ne $Version -or $fileVersion -ne $expectedFile -or
+    $info.ProductVersion.Trim() -ne $Version -or $info.FileVersion.Trim() -ne $expectedFile) {
     throw 'Unexpected product metadata'
 }
 if ($Desktop -and $info.OriginalFilename -ne 'XiphLoad.exe') { throw 'Wrong desktop executable' }
