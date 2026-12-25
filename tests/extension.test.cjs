@@ -110,3 +110,22 @@ test("respects opt-out, background startup, private and minimized windows", asyn
     assert.deepEqual(f.calls, []);
   }
 });
+
+test("extension install events do not reset a saved startup preference", async () => {
+  const store = { enabled: true, showOnStartup: false };
+  let install;
+  const unused = { addListener() {} };
+  const chrome = {
+    runtime: { onStartup: unused, onInstalled: {addListener(fn) { install = fn; }}, onMessage: unused },
+    storage: {
+      local: { get: async () => store, set: async changes => Object.assign(store, changes) },
+      session: { get: async () => ({startupHandled: true}) },
+    },
+    contextMenus: { onClicked: unused, removeAll() {} },
+    downloads: { onCreated: unused },
+  };
+  vm.runInNewContext(source, { chrome, setTimeout() {} });
+  await install({ reason: "install" });
+  await install({ reason: "update" });
+  assert.equal(store.showOnStartup, false);
+});

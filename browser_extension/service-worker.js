@@ -79,8 +79,7 @@ function startOnce() {
 chrome.runtime.onStartup.addListener(startOnce);
 startOnce();
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason === "install") await chrome.storage.local.set({ showOnStartup: true });
+chrome.runtime.onInstalled.addListener(async () => {
   const { enabled } = await chrome.storage.local.get("enabled");
   if (enabled === undefined) {
     await chrome.storage.local.set({ enabled: true });
