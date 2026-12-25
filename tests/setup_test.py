@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run([str(setup), *flags, f"/DIR={dest}", "/TASKS=!desktopicon,!autostart"],
                        check=True, timeout=120)
         assert digest(dest/"XiphLoad.exe") == digest(Path("input/XiphLoad.exe"))
+        helper = Path("helper/XiphLoad-Uninstall.exe")
+        if helper.exists():
+            assert digest(dest/"unins000.exe") == digest(helper)
         for source in files:
             assert digest(source) == digest(dest/source), source
     print("uninstall", flush=True)

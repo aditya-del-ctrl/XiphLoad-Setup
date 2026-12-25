@@ -20,3 +20,8 @@
 !/browser_extension/popup.html
 !/browser_extension/popup.js
 !/browser_extension/manifest.json
+!/signpath/
+!/signpath/*.xml
+!/signpath/README.md
+!/signpath/verify.ps1
+!/.github/workflows/sign.yml

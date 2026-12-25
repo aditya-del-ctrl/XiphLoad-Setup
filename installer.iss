@@ -20,7 +20,14 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion=1.6.0.0
-VersionInfoProductName=XiphLoad Setup
+VersionInfoProductName=XiphLoad
+VersionInfoProductVersion=1.6.0.0
+VersionInfoProductTextVersion=1.6.0.0
+VersionInfoTextVersion=1.6.0.0
+#ifdef WithSignedUninstaller
+SignedUninstaller=yes
+SignedUninstallerDir=uninstaller
+#endif
 VersionInfoCompany=XiphLoad Contributors
 VersionInfoDescription=XiphLoad Setup
 DisableWelcomePage=no

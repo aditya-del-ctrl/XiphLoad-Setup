@@ -5,14 +5,24 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      desktop_run:
+        description: Signed Windows workflow run ID. Leave empty for an unsigned preview.
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   installer:
     runs-on: windows-2025
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      artifact: ${{ steps.helper.outputs.artifact-id }}
+      desktop: ${{ steps.desktop.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -21,25 +31,168 @@ jobs:
         with:
           node-version: '24'
       - run: node --test tests/extension.test.cjs
-      - name: Install Inno Setup
-        run: choco install innosetup --version=6.7.1 --yes --no-progress
-      - name: Fetch and verify the published desktop app
-        shell: pwsh
+      - name: Check signed desktop provenance
+        if: inputs.desktop_run != ''
+        env:
+          ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+          RUN_ID: ${{ inputs.desktop_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:ENABLED -ne 'true' -or $env:GITHUB_REF -ne 'refs/heads/main' -or
+              $env:RUN_ID -notmatch '^[1-9][0-9]+$') { throw 'Signing disabled or invalid ref/run ID' }
+          $repo = 'aditya-del-ctrl/XiphLoad'
+          for ($i = 0; $i -lt 24; $i++) {
+            $run = gh api "repos/$repo/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+            if ($LASTEXITCODE) { throw 'Cannot read desktop run' }
+            if ($run.status -eq 'completed') { break }
+            Start-Sleep -Seconds 5
+          }
+          if ($run.head_repository.full_name -ne $repo -or $run.head_branch -ne 'main' -or
+              $run.path -ne '.github/workflows/windows.yml' -or $run.event -notin 'workflow_dispatch','push' -or
+              $run.conclusion -ne 'success') { throw 'Expected successful main Windows run' }
+          Write-Host "Desktop commit $($run.head_sha)"
+      - name: Download signed desktop from the requested run
+        if: inputs.desktop_run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: XiphLoad-signed
+          repository: aditya-del-ctrl/XiphLoad
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.desktop_run }}
+          path: input
+      - name: Verify signed desktop before packaging
+        if: inputs.desktop_run != ''
+        env:
+          EXPECTED_SUBJECT: ${{ vars.SIGNPATH_PUBLISHER_SUBJECT }}
+        run: |
+          ./signpath/verify.ps1 -File input/XiphLoad.exe -Version '1.6.0.0' -Desktop
+          $line = (Get-Content input/SHA256SUMS.txt -Raw).Trim()
+          if ($line -ne ((Get-FileHash input/XiphLoad.exe).Hash + '  XiphLoad.exe')) { throw 'Desktop checksum mismatch' }
+      - name: Use pinned unsigned desktop only for previews
+        if: inputs.desktop_run == ''
         run: |
           New-Item -ItemType Directory input | Out-Null
           Invoke-WebRequest 'https://github.com/aditya-del-ctrl/XiphLoad/releases/download/v1.6.0/XiphLoad.exe' -OutFile input/XiphLoad.exe
           if ((Get-FileHash input/XiphLoad.exe).Hash -ne 'f8e097c85adc36afe656f8d7ae01d2900630e4f6387c132a085136091e0a36b2') { throw 'App checksum mismatch' }
-      - name: Compile setup
-        shell: pwsh
+      - name: Install Inno Setup
+        run: choco install innosetup --version=6.7.1 --yes --no-progress
+      - name: Prepare the exact helper Inno will embed
+        id: prepare
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $PSNativeCommandUseErrorActionPreference = $false
+          & $compiler /DWithSignedUninstaller installer.iss
+          # Without a signing tool, Inno emits a helper and stops for its signature.
+          $helpers = @(Get-ChildItem uninstaller/uninst-*.exe)
+          if ($LASTEXITCODE -eq 0 -or $helpers.Count -ne 1) { throw 'Expected one unsigned Inno helper' }
+          ./signpath/verify.ps1 -File $helpers[0].FullName -Unsigned -Version '1.6.0.0'
+          Copy-Item $helpers[0].FullName XiphLoad-Uninstall.exe
+          'version=1.6.0.0' >> $env:GITHUB_OUTPUT
+          exit 0
+      - name: Build unsigned preview
+        if: inputs.desktop_run == ''
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
-      - name: Test installation and removal
-        run: python tests/setup_test.py
+      - name: Test preview installation and removal
+        if: inputs.desktop_run == ''
+        run: |
+          ./signpath/verify.ps1 -File output/XiphLoad-Setup-1.6.0-x64.exe -Version '1.6.0.0' -Unsigned
+          python tests/setup_test.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && inputs.desktop_run == ''
         with:
-          name: XiphLoad-Setup
+          name: XiphLoad-Setup-preview
           path: |
             output/XiphLoad-Setup-1.6.0-x64.exe
             output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: desktop
+        if: inputs.desktop_run != ''
+        with:
+          name: verified-desktop
+          path: input/XiphLoad.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: helper
+        if: inputs.desktop_run != ''
+        with:
+          name: unsigned-uninstaller
+          path: XiphLoad-Uninstall.exe
+          if-no-files-found: error
+
+  uninstaller:
+    needs: installer
+    if: inputs.desktop_run != '' && vars.SIGNPATH_ENABLED == 'true'
+    uses: ./.github/workflows/sign.yml
+    with:
+      component: uninstaller
+      artifact: ${{ needs.installer.outputs.artifact }}
+      version: ${{ needs.installer.outputs.version }}
+
+  package:
+    needs: [installer, uninstaller]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      EXPECTED_SUBJECT: ${{ vars.SIGNPATH_PUBLISHER_SUBJECT }}
+      VERSION: ${{ needs.installer.outputs.version }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.installer.outputs.desktop }}
+          merge-multiple: true
+          path: input
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: XiphLoad-uninstaller-signed
+          path: helper
+      - name: Install Inno Setup
+        run: choco install innosetup --version=6.7.1 --yes --no-progress
+      - name: Embed verified app and signed uninstaller
+        run: |
+          ./signpath/verify.ps1 -File input/XiphLoad.exe -Version $env:VERSION -Desktop
+          ./signpath/verify.ps1 -File helper/XiphLoad-Uninstall.exe -Version $env:VERSION
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $PSNativeCommandUseErrorActionPreference = $false
+          & $compiler /DWithSignedUninstaller installer.iss
+          $helpers = @(Get-ChildItem uninstaller/uninst-*.exe)
+          if ($LASTEXITCODE -eq 0 -or $helpers.Count -ne 1) { throw 'Missing uninstaller target' }
+          Copy-Item helper/XiphLoad-Uninstall.exe $helpers[0].FullName -Force
+          & $compiler /DWithSignedUninstaller installer.iss
+          if ($LASTEXITCODE) { throw 'Inno could not embed the signed helper' }
+          ./signpath/verify.ps1 -File output/XiphLoad-Setup-1.6.0-x64.exe -Version $env:VERSION -Unsigned
+          python tests/setup_test.py
+          if ($LASTEXITCODE) { throw 'Installer smoke test failed' }
+          Copy-Item output/XiphLoad-Setup-1.6.0-x64.exe XiphLoad-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        with:
+          name: unsigned-installer
+          path: XiphLoad-Setup.exe
+          if-no-files-found: error
+
+  sign:
+    needs: [installer, package]
+    uses: ./.github/workflows/sign.yml
+    with:
+      component: installer
+      artifact: ${{ needs.package.outputs.artifact }}
+      version: ${{ needs.installer.outputs.version }}
+
+  check-artifact-access:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check cross-repository read access without a personal token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/aditya-del-ctrl/XiphLoad/actions/runs/51790839678 --jq .conclusion
+          gh api repos/aditya-del-ctrl/XiphLoad/actions/artifacts/17850757864/zip > "$RUNNER_TEMP/desktop.zip"
+          echo "8b321d7778761e43bd4e5f0171d01721a75a0d2372e00dac204b6601ff8eff4e  $RUNNER_TEMP/desktop.zip" | sha256sum -c -

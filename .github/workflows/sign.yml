@@ -1,0 +1,81 @@
+name: Sign one setup component
+on:
+  workflow_call:
+    inputs:
+      component:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sign:
+    if: >-
+      github.repository == 'aditya-del-ctrl/XiphLoad-Setup' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      vars.SIGNPATH_ENABLED == 'true'
+    runs-on: windows-2025
+    environment: signpath-release
+    timeout-minutes: 135
+    env:
+      COMPONENT: ${{ inputs.component }}
+      VERSION: ${{ inputs.version }}
+      ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+      PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+      POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+      CONFIG: ${{ inputs.component == 'uninstaller' && vars.SIGNPATH_UNINSTALLER_CONFIG || vars.SIGNPATH_INSTALLER_CONFIG }}
+      EXPECTED_SUBJECT: ${{ vars.SIGNPATH_PUBLISHER_SUBJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: signpath
+      - name: Check signing configuration
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          UNINSTALL_CONFIG: ${{ vars.SIGNPATH_UNINSTALLER_CONFIG }}
+          INSTALL_CONFIG: ${{ vars.SIGNPATH_INSTALLER_CONFIG }}
+          ARTIFACT: ${{ inputs.artifact }}
+        run: |
+          foreach ($key in 'TOKEN','ORG','PROJECT','POLICY','CONFIG','EXPECTED_SUBJECT','UNINSTALL_CONFIG','INSTALL_CONFIG') {
+            if (!(Get-Item "env:$key").Value.Trim()) { throw "Missing $key" }
+          }
+          if ($env:COMPONENT -notin 'installer','uninstaller' -or $env:ARTIFACT -notmatch '^\d+$' -or
+              $env:VERSION -notmatch '^\d+\.\d+\.\d+\.0$' -or $env:UNINSTALL_CONFIG -eq $env:INSTALL_CONFIG) {
+            throw 'Invalid signing input or duplicate configurations'
+          }
+      - name: Request manual SignPath approval
+        uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.ORG }}
+          project-slug: ${{ env.PROJECT }}
+          signing-policy-slug: ${{ env.POLICY }}
+          artifact-configuration-slug: ${{ env.CONFIG }}
+          github-artifact-id: ${{ inputs.artifact }}
+          parameters: |
+            version: "${{ inputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed
+      - name: Check timestamp, metadata and publisher
+        run: |
+          $name = if ($env:COMPONENT -eq 'installer') { 'XiphLoad-Setup.exe' } else { 'XiphLoad-Uninstall.exe' }
+          ./signpath/verify.ps1 -File "signed/$name" -Version $env:VERSION
+          New-Item -ItemType Directory verified | Out-Null
+          $dest = if ($env:COMPONENT -eq 'installer') { "XiphLoad-Setup-$($env:VERSION -replace '\.0$','')-x64.exe" } else { $name }
+          Copy-Item "signed/$name" "verified/$dest"
+          (Get-FileHash "verified/$dest").Hash.ToLower() + "  $dest" | Set-Content verified/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: XiphLoad-${{ inputs.component }}-signed
+          path: verified/
+          if-no-files-found: error
