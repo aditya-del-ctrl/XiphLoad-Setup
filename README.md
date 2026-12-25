@@ -19,7 +19,7 @@ Remove the extension from each browser. Quit XiphLoad from the tray, then uninst
 
 ## Build and verification
 
-The [Windows workflow](.github/workflows/setup.yml) checks the published EXE against its pinned SHA-256 hash, compiles the setup, tests install, upgrade and removal, and creates SHA256SUMS.txt. To compile locally use Inno Setup 6.7.3 with the matching [desktop release](https://github.com/aditya-del-ctrl/XiphLoad/releases/tag/v1.6.0) at input/XiphLoad.exe. Run `ISCC.exe installer.iss` from the repository root. Run `node --test tests/extension.test.cjs` for extension checks.
+The [Windows workflow](.github/workflows/setup.yml) checks the published EXE against its pinned SHA-256 hash, compiles the setup, tests install, upgrade and removal, and creates SHA256SUMS.txt. To compile locally use Inno Setup 6.7.1 with the matching [desktop release](https://github.com/aditya-del-ctrl/XiphLoad/releases/tag/v1.6.0) at input/XiphLoad.exe. Run `ISCC.exe installer.iss` from the repository root. Run `node --test tests/extension.test.cjs` for extension checks.
 
 ## Code signing policy
 

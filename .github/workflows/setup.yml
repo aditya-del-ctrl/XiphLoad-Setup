@@ -22,7 +22,7 @@ jobs:
           node-version: '24'
       - run: node --test tests/extension.test.cjs
       - name: Install Inno Setup
-        run: choco install innosetup --version=6.7.3 --yes --no-progress
+        run: choco install innosetup --version=6.7.1 --yes --no-progress
       - name: Fetch and verify the published desktop app
         shell: pwsh
         run: |

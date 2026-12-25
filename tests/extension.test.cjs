@@ -70,13 +70,16 @@ test("pause failure prevents duplicate sends, cancel failure attempts recovery",
   assert.deepEqual(g.actions, ["pause", "cancel", "resume"]);
 });
 
-function startupFixture({ show = true, windows = [{id: 4, focused: true}], failOnce = false } = {}) {
+function startupFixture({ show = true, handled = false, windows = [{id: 4, focused: true}], failOnce = false } = {}) {
   let start;
   const calls = [];
   const unused = { addListener() {} };
   const chrome = {
     runtime: { onStartup: { addListener(fn) { start = fn; } }, onInstalled: unused, onMessage: unused },
-    storage: { local: { get: async () => ({ showOnStartup: show }) } },
+    storage: {
+      local: { get: async () => ({ showOnStartup: show }) },
+      session: { get: async () => ({ startupHandled: handled }), set: async () => {} },
+    },
     windows: { getAll: async () => windows },
     contextMenus: { onClicked: unused },
     downloads: { onCreated: unused },
@@ -92,6 +95,7 @@ function startupFixture({ show = true, windows = [{id: 4, focused: true}], failO
 test("opens one popup when the profile starts and retries a busy toolbar", async () => {
   const normal = startupFixture();
   await normal.start();
+  await normal.start();
   assert.deepEqual(normal.calls, [4]);
   const busy = startupFixture({failOnce: true});
   await busy.start();
@@ -99,7 +103,7 @@ test("opens one popup when the profile starts and retries a busy toolbar", async
 });
 
 test("respects opt-out, background startup, private and minimized windows", async () => {
-  for (const args of [{show:false}, {windows:[]}, {windows:[{focused:false}]},
+  for (const args of [{handled:true}, {show:false}, {windows:[]}, {windows:[{focused:false}]},
       {windows:[{focused:true,incognito:true}]}, {windows:[{focused:true,state:"minimized"}]}]) {
     const f = startupFixture(args);
     await f.start();

@@ -61,7 +61,23 @@ async function showStartupPopup() {
   }
 }
 
-chrome.runtime.onStartup.addListener(() => showStartupPopup().catch(() => {}));
+// Chrome can start the extension worker before it dispatches onStartup.
+// Session storage survives worker restarts and resets on a new browser session.
+let startupAttempt;
+function startOnce() {
+  if (!startupAttempt) {
+    startupAttempt = (async () => {
+      const { startupHandled } = await chrome.storage.session.get("startupHandled");
+      if (startupHandled) return;
+      await chrome.storage.session.set({ startupHandled: true });
+      await showStartupPopup();
+    })().catch(() => {});
+  }
+  return startupAttempt;
+}
+
+chrome.runtime.onStartup.addListener(startOnce);
+startOnce();
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === "install") await chrome.storage.local.set({ showOnStartup: true });
